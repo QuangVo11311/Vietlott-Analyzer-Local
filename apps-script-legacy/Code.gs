@@ -113,21 +113,33 @@ function generateTickets(count) {
 
 function markPurchased(ticketIds, drawId) {
   if (!Array.isArray(ticketIds) || !ticketIds.length) throw new Error("Chọn ít nhất một dãy đã mua.");
+  const uniqueIds = [...new Set(ticketIds.map(String))];
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const gen = readObjects_(ss.getSheetByName(SHEETS.GENERATED));
-  const selected = new Set(ticketIds);
+  const selected = new Set(uniqueIds);
   const valid = gen.filter(x => selected.has(String(x.ticket_id)));
   const cfg = getSettings_();
   const cost = Number(cfg.ticket_price_vnd || 10000);
   const budget = Number(cfg.budget_vnd || 100000);
-  if (valid.length * cost > budget) throw new Error("Vượt ngân sách đã cấu hình.");
+  if (valid.length !== selected.size) throw new Error("Có dãy số không tồn tại trong danh sách đã sinh.");
+  const purchases = readObjects_(ss.getSheetByName(SHEETS.PURCHASED));
+  const effectiveDrawId = String(drawId || valid[0].target_draw_id || "");
+  const alreadyPurchased = new Set(purchases
+    .filter(p => p.status === "PURCHASED" && String(p.draw_id) === effectiveDrawId)
+    .map(p => String(p.ticket_id)));
+  const duplicates = valid.filter(t => alreadyPurchased.has(String(t.ticket_id)));
+  if (duplicates.length) throw new Error("Một hoặc nhiều dãy đã được đánh dấu mua cho kỳ này.");
+  const existingCost = purchases
+    .filter(p => p.status === "PURCHASED" && String(p.draw_id) === effectiveDrawId)
+    .reduce((sum,p) => sum + Number(p.cost_vnd || 0), 0);
+  if (existingCost + valid.length * cost > budget) throw new Error("Vượt ngân sách đã cấu hình.");
   const purchase = ss.getSheetByName(SHEETS.PURCHASED);
   const genSheet = ss.getSheetByName(SHEETS.GENERATED);
   const map = new Map();
   gen.forEach((x,i)=>map.set(String(x.ticket_id),i+2));
   const rows = [];
   valid.forEach(t => {
-    rows.push(["P"+Utilities.getUuid().slice(0,8),new Date(),new Date(),drawId || t.target_draw_id,cost,"PURCHASED"]);
+    rows.push(["P"+Utilities.getUuid().slice(0,8),new Date(),new Date(),effectiveDrawId,cost,"PURCHASED"]);
     genSheet.getRange(map.get(String(t.ticket_id)),7).setValue(true);
   });
   if (rows.length) purchase.getRange(purchase.getLastRow()+1,1,rows.length,6).setValues(rows.map((r,i)=>[r[0],valid[i].ticket_id,r[2],r[3],r[4],r[5]]));
@@ -179,14 +191,23 @@ function importDrawsCsv(csvText) {
   const rows = Utilities.parseCsv(csvText);
   if (rows.length < 2) throw new Error("CSV không có dữ liệu.");
   let imported=0, skipped=0;
-  rows.slice(1).forEach(r=>{
-    if (r.length < 8) { skipped++; return; }
+  const errors=[];
+  rows.slice(1).forEach((r,index)=>{
+    const line=index+2;
+    if (r.length < 8) {
+      skipped++;
+      errors.push({line,message:"Thiếu dữ liệu; cần đủ 8 cột."});
+      return;
+    }
     try {
       addDraw({drawId:r[0],date:r[1],numbers:r.slice(2,8).map(Number),source:"CSV"});
       imported++;
-    } catch(e) { skipped++; }
+    } catch(e) {
+      skipped++;
+      errors.push({line,message:String(e && e.message ? e.message : e)});
+    }
   });
-  return {imported,skipped};
+  return {imported,skipped,errors};
 }
 
 function exportExcel() {
@@ -200,6 +221,7 @@ function exportExcel() {
 function setSetting(key,value) {
   const allowed = ["budget_vnd","ticket_price_vnd","auto_source_url"];
   if (!allowed.includes(key)) throw new Error("Thiết lập không được hỗ trợ.");
+  if (key === "auto_source_url") validateHttpsUrl_(value);
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEETS.SETTINGS);
   const values = sh.getDataRange().getValues();
   for (let i=1;i<values.length;i++) if (String(values[i][0])===key) {
@@ -216,6 +238,7 @@ function syncConfiguredSource() {
     log_("WARN","Chưa cấu hình nguồn API kết quả; tự động đồng bộ đang tắt.");
     return {ok:false,message:"Chưa cấu hình nguồn API. V1 dùng nhập tay/CSV để tránh lấy sai dữ liệu."};
   }
+  validateHttpsUrl_(url);
   const response = UrlFetchApp.fetch(url,{muteHttpExceptions:true,followRedirects:true});
   if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) throw new Error("Nguồn dữ liệu trả HTTP " + response.getResponseCode());
   const payload = JSON.parse(response.getContentText());
@@ -242,6 +265,17 @@ function getSettings_() {
   if (!sh || sh.getLastRow()<2) return out;
   sh.getRange(2,1,sh.getLastRow()-1,2).getValues().forEach(r=>out[String(r[0])]=r[1]);
   return out;
+}
+function validateHttpsUrl_(value) {
+  const url = String(value || "").trim();
+  if (!url) return;
+  if (!/^https:/i.test(url)) {
+    throw new Error("Nguồn dữ liệu phải dùng HTTPS.");
+  }
+  const match = /^https:\/\/([^\/?#]+)(?:[\/?#]|$)/i.exec(url);
+  if (!match || !match[1] || match[1].includes("@") || /\s/.test(match[1])) {
+    throw new Error("URL nguồn dữ liệu không hợp lệ hoặc chứa thông tin đăng nhập.");
+  }
 }
 function readObjects_(sh) {
   if (!sh || sh.getLastRow()<2) return [];

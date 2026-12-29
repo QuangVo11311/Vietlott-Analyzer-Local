@@ -1,0 +1,18 @@
+:root{--bg:#f5f7f6;--card:#fff;--ink:#182522;--muted:#71807b;--green:#21866e;--line:#e5ece8;--soft:#eaf4f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:980px;margin:auto;padding:18px 14px 92px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+h1{font-size:21px;margin:0}h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px}
+.pill{background:var(--soft);color:var(--green);padding:5px 10px;border-radius:30px;font-size:12px;font-weight:650}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px;margin-bottom:12px}
+.metric{font-size:25px;font-weight:750;margin-top:4px}.actions{display:flex;gap:9px;flex-wrap:wrap}
+button{border:0;border-radius:12px;padding:12px 15px;background:var(--green);color:white;font-weight:650;cursor:pointer}
+button.secondary{background:var(--soft);color:var(--green)}button:disabled{opacity:.5}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:white;font:inherit}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
+.ticket{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.balls{display:flex;gap:5px;flex-wrap:wrap}.ball{width:31px;height:31px;border-radius:50%;background:var(--soft);color:#176c59;display:grid;place-items:center;font-size:12px;font-weight:750}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:9px 4px calc(9px + env(safe-area-inset-bottom));z-index:5}
+.nav button{background:transparent;color:var(--muted);padding:7px;font-size:12px}.nav button.active{color:var(--green)}
+.section{display:none}.section.active{display:block}.notice{background:#fff8e7;border:1px solid #f2e1b5;border-radius:12px;padding:11px;font-size:13px;color:#72591c}
+.status{font-size:13px;margin:8px 0;color:var(--muted);white-space:pre-wrap}.row{display:flex;gap:10px;align-items:center}
+@media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}.wrap{padding-top:28px}.card{padding:19px}}
