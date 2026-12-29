@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root{--bg:#f5f7f6;--card:#fff;--ink:#182522;--muted:#71807b;--green:#21866e;--line:#e5ece8;--soft:#eaf4f0}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+    .wrap{max-width:980px;margin:auto;padding:18px 14px 92px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:21px;margin:0}h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px}
+    .pill{background:var(--soft);color:var(--green);padding:5px 10px;border-radius:30px;font-size:12px;font-weight:650}
+    .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px;margin-bottom:12px}
+    .metric{font-size:25px;font-weight:750;margin-top:4px}.actions{display:flex;gap:9px;flex-wrap:wrap}
+    button{border:0;border-radius:12px;padding:12px 15px;background:var(--green);color:white;font-weight:650;cursor:pointer}
+    button.secondary{background:var(--soft);color:var(--green)}button:disabled{opacity:.5}
+    input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:white;font:inherit}
+    label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
+    .ticket{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+    .balls{display:flex;gap:5px;flex-wrap:wrap}.ball{width:31px;height:31px;border-radius:50%;background:var(--soft);color:#176c59;display:grid;place-items:center;font-size:12px;font-weight:750}
+    .nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:9px 4px calc(9px + env(safe-area-inset-bottom));z-index:5}
+    .nav button{background:transparent;color:var(--muted);padding:7px;font-size:12px}.nav button.active{color:var(--green)}
+    .section{display:none}.section.active{display:block}.notice{background:#fff8e7;border:1px solid #f2e1b5;border-radius:12px;padding:11px;font-size:13px;color:#72591c}
+    .status{font-size:13px;margin:8px 0;color:var(--muted);white-space:pre-wrap}.row{display:flex;gap:10px;align-items:center}
+    @media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}.wrap{padding-top:28px}.card{padding:19px}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><div><h1>Vietlott 6/45</h1><div class="muted">Analytics · V1.0</div></div><span class="pill">PRIVATE</span></header>
+  <section id="dashboard" class="section active">
+    <div class="grid">
+      <div class="card"><div class="muted">Kỳ đã lưu</div><div class="metric" id="drawCount">—</div></div>
+      <div class="card"><div class="muted">Dãy đã sinh</div><div class="metric" id="generatedCount">—</div></div>
+      <div class="card"><div class="muted">Vé đã mua</div><div class="metric" id="purchasedCount">—</div></div>
+      <div class="card"><div class="muted">Lần trúng từ 3 số</div><div class="metric" id="prizeCount">—</div></div>
+    </div>
+    <div class="card"><h2>Ngân sách mỗi kỳ</h2><div class="metric" id="budget">100.000đ</div><div class="muted">Tối đa 10 vé · 10.000đ/vé (có thể điều chỉnh)</div></div>
+    <div class="card"><h2>Kết quả gần đây</h2><div id="recent" class="muted">Chưa có dữ liệu.</div></div>
+    <div class="notice">Kết quả xổ số là ngẫu nhiên. Điểm số và bộ lọc đa dạng chỉ hỗ trợ tổ chức danh mục, không làm tăng xác suất của một tổ hợp cụ thể.</div>
+  </section>
+
+  <section id="generate" class="section">
+    <div class="card"><h2>Sinh dãy số</h2>
+      <label for="count">Số lượng dãy (1–10)</label><input id="count" type="number" min="1" max="10" value="10">
+      <div class="muted" style="margin:8px 0 14px">Mỗi dãy gồm 6 số khác nhau từ 01 đến 45.</div>
+      <button onclick="generate()">Sinh và lưu dãy số</button>
+      <div id="generated" style="margin-top:12px"></div>
+      <div id="buyActions" class="actions" style="display:none;margin-top:12px">
+        <button class="secondary" onclick="savePurchases()">Đánh dấu các dãy đã mua</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="history" class="section">
+    <div class="card"><h2>Nhập kết quả kỳ quay</h2>
+      <label>Mã kỳ quay</label><input id="drawId" placeholder="Ví dụ: 01456">
+      <label>Ngày quay</label><input id="drawDate" type="date">
+      <label>6 số trúng thưởng (cách nhau bằng dấu phẩy)</label><input id="drawNumbers" placeholder="03, 08, 16, 24, 31, 42">
+      <button style="margin-top:12px" onclick="addDraw()">Lưu kết quả và dò vé đã mua</button>
+    </div>
+    <div class="card"><h2>Nhập CSV lịch sử</h2>
+      <div class="muted">Định dạng: draw_id,date,n1,n2,n3,n4,n5,n6. Ngày dùng YYYY-MM-DD.</div>
+      <label>Chọn file CSV</label><input id="csvFile" type="file" accept=".csv,text/csv">
+      <button class="secondary" style="margin-top:12px" onclick="importCsv()">Nhập CSV</button>
+    </div>
+  </section>
+
+  <section id="settings" class="section">
+    <div class="card"><h2>Cấu hình</h2>
+      <label>Ngân sách mỗi kỳ (VNĐ)</label><input id="budgetInput" type="number" value="100000">
+      <label>Giá một dãy (VNĐ)</label><input id="priceInput" type="number" value="10000">
+      <button onclick="saveSettings()">Lưu cấu hình</button>
+    </div>
+    <div class="card"><h2>Sao lưu Excel</h2><div class="muted">Tạo bản sao .xlsx trong Google Drive.</div><button class="secondary" style="margin-top:12px" onclick="exportExcel()">Xuất Excel</button></div>
+    <div class="card"><h2>Đồng bộ kết quả</h2><div class="muted">V1 chưa bật nguồn tự động vì chưa xác minh được API kết quả ổn định/chính thức. Có thể cấu hình adapter JSON khi có nguồn phù hợp.</div><button class="secondary" style="margin-top:12px" onclick="syncNow()">Kiểm tra cấu hình đồng bộ</button></div>
+  </section>
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+</div>
+<nav class="nav">
+  <button class="active" onclick="show('dashboard',this)">⌂<br>Tổng quan</button>
+  <button onclick="show('generate',this)">✳<br>Sinh số</button>
+  <button onclick="show('history',this)">◷<br>Lịch sử</button>
+  <button onclick="show('settings',this)">⚙<br>Cài đặt</button>
+</nav>
+<script>
+let lastTickets=[];
+function show(id,btn){document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');}
+function status(msg){document.getElementById('status').textContent=msg||'';}
+function call(name,args,done){status('Đang xử lý…');google.script.run.withSuccessHandler(r=>{status('Hoàn tất.');done&&done(r);}).withFailureHandler(e=>status('Lỗi: '+e.message))[name](...(args||[]));}
+function refresh(){call('getDashboard',[],d=>{['drawCount','generatedCount','purchasedCount','prizeCount'].forEach(k=>document.getElementById(k).textContent=d[k]);document.getElementById('budget').textContent=Number(d.budget).toLocaleString('vi-VN')+'đ';document.getElementById('budgetInput').value=d.budget;document.getElementById('priceInput').value=d.ticketPrice;document.getElementById('recent').innerHTML=d.recentDraws.length?d.recentDraws.map(x=>'<div class="ticket"><b>'+escapeHtml(x.draw_id)+'</b><span>'+[x.n1,x.n2,x.n3,x.n4,x.n5,x.n6].map(n=>String(n).padStart(2,'0')).join(' · ')+'</span></div>').join(''):'Chưa có dữ liệu.';});}
+function generate(){const n=Math.max(1,Math.min(10,Number(document.getElementById('count').value)||1));call('generateTickets',[n],r=>{lastTickets=r.tickets;document.getElementById('generated').innerHTML=r.tickets.map((t,i)=>'<div class="ticket"><label style="margin:0"><input type="checkbox" class="buyCheck" value="'+t.id+'" style="width:auto"> Dãy '+(i+1)+'</label><div class="balls">'+t.numbers.split('-').map(x=>'<span class="ball">'+x.padStart(2,'0')+'</span>').join('')+'</div></div>').join('')+'<p class="muted">Đề xuất theo ngân sách: tối đa '+r.suggestedBuy+' dãy. Đây không phải dự báo xác suất thắng.</p>';document.getElementById('buyActions').style.display='flex';refresh();});}
+function savePurchases(){const ids=[...document.querySelectorAll('.buyCheck:checked')].map(x=>x.value);if(!ids.length){status('Bạn chưa chọn dãy nào.');return;}call('markPurchased',[ids,''],r=>{status('Đã ghi nhận '+r.count+' vé, tổng '+r.totalCost.toLocaleString('vi-VN')+'đ.');refresh();});}
+function addDraw(){const numbers=document.getElementById('drawNumbers').value.split(/[,\s-]+/).filter(Boolean).map(Number);const draw={drawId:document.getElementById('drawId').value.trim(),date:document.getElementById('drawDate').value,numbers};call('addDraw',[draw],r=>{status('Đã lưu kết quả. Đã dò '+r.checked.checked+' vé.');refresh();});}
+function importCsv(){const f=document.getElementById('csvFile').files[0];if(!f){status('Chọn file CSV trước.');return;}const reader=new FileReader();reader.onload=()=>call('importDrawsCsv',[reader.result],r=>{status('Đã nhập '+r.imported+' kỳ; bỏ qua '+r.skipped+' dòng.');refresh();});reader.readAsText(f,'UTF-8');}
+function saveSettings(){call('setSetting',['budget_vnd',document.getElementById('budgetInput').value],()=>call('setSetting',['ticket_price_vnd',document.getElementById('priceInput').value],refresh));}
+function exportExcel(){call('exportExcel',[],r=>{status('Đã tạo '+r.name+' trong Drive: '+r.url);window.open(r.url,'_blank');});}
+function syncNow(){call('syncConfiguredSource',[],r=>status(r.message||('Đã đồng bộ '+r.imported+' kỳ.')));}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+window.addEventListener('load',()=>{refresh();});
+</script>
+</body></html>
